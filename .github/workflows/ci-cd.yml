@@ -1,53 +1,85 @@
-BANK_TEST_DB_USER: bank_test
-BANK_TEST_DB_PASSWORD: ci_test_only
+name: Bank CI-CD
 
-steps:
-  - name: Checkout code
-    uses: actions/checkout@v4
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 
-  - name: Set up Java and Gradle cache
-    uses: actions/setup-java@v4
-    with:
-      distribution: temurin
-      java-version: '21'
-      cache: gradle
+permissions:
+  contents: read
 
-  - name: Build and test
-    run: |
-      chmod +x gradlew
-      ./gradlew --no-daemon clean test bootJar
+jobs:
+  ci:
+    runs-on: ubuntu-latest
 
-  - name: Save JAR artifact
-    uses: actions/upload-artifact@v4
-    with:
-      name: bank-jar
-      path: build/libs/bank.jar
-      if-no-files-found: error
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: bank_test
+          POSTGRES_USER: bank_test
+          POSTGRES_PASSWORD: ci_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bank_test -d bank_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
-cd:
-  needs: ci
-  if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-  runs-on: ubuntu-latest
-  permissions:
-    contents: read
-    packages: write
+    env:
+      BANK_IT_ENABLED: "true"
+      BANK_TEST_DB_URL: jdbc:postgresql://localhost:5432/bank_test
+      BANK_TEST_DB_USER: bank_test
+      BANK_TEST_DB_PASSWORD: ci_test_only
 
-  steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-    - name: Log in to GHCR
-      uses: docker/login-action@v3
-      with:
-        registry: ghcr.io
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Set up Java and Gradle cache
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
 
-    - name: Build, tag and push Docker image
-      run: |
-        IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
-        TAG="sha-${GITHUB_SHA:0:7}"
-        docker build -t "$IMAGE:$TAG" -t "$IMAGE:latest" .
-        docker push "$IMAGE:$TAG"
-        docker push "$IMAGE:latest"
+      - name: Build and test
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon clean test bootJar
 
+      - name: Save JAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bank-jar
+          path: build/libs/bank.jar
+          if-no-files-found: error
+
+  cd:
+    needs: ci
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build, tag and push Docker image
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          TAG="sha-${GITHUB_SHA:0:7}"
+          docker build -t "$IMAGE:$TAG" -t "$IMAGE:latest" .
+          docker push "$IMAGE:$TAG"
+          docker push "$IMAGE:latest"
