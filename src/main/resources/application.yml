@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: Bank
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/bank_study}
+    username: ${DB_USER:bank_user}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+  flyway:
+    enabled: true
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
+  port: ${SERVER_PORT:8080}

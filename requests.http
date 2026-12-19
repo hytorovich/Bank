@@ -1,0 +1,226 @@
+### Bank — IntelliJ HTTP Client
+# Выполняй запросы по порядку. При повторном создании клиентов измени email.
+# Скрипты сохраняют полученные ID; не нужно подставлять id вручную.
+@baseUrl = http://localhost:8080
+
+### 1. Создать клиента (201)
+POST {{baseUrl}}/clients
+Content-Type: application/json
+
+{
+  "name": "Nikolay",
+  "email": "nikolay@example.test",
+  "age": 23,
+  "password": "local-demo-password"
+}
+
+> {%
+    client.test("201 Created", function () { client.assert(response.status === 201); });
+    if (response.status === 201) client.global.set("clientId", response.body.id);
+%}
+
+### 2. Создать второго клиента (201)
+POST {{baseUrl}}/clients
+Content-Type: application/json
+
+{
+  "name": "Ivan",
+  "email": "ivan@example.test",
+  "age": 27,
+  "password": "another-local-password"
+}
+
+> {%
+    if (response.status === 201) client.global.set("otherClientId", response.body.id);
+%}
+
+### 3. Список клиентов
+GET {{baseUrl}}/clients?page=0&size=20
+
+### 4. Получить клиента
+GET {{baseUrl}}/clients/{{clientId}}
+
+### 5. Изменить только имя
+PATCH {{baseUrl}}/clients/{{clientId}}
+Content-Type: application/json
+
+{
+  "name": "Nikolay Updated"
+}
+
+### 6. Открыть основной счёт
+POST {{baseUrl}}/accounts
+Content-Type: application/json
+
+{
+  "clientId": {{clientId}},
+  "name": "Main"
+}
+
+> {%
+    if (response.status === 201) client.global.set("accountId", response.body.id);
+%}
+
+### 7. Открыть второй счёт того же клиента
+POST {{baseUrl}}/accounts
+Content-Type: application/json
+
+{
+  "clientId": {{clientId}},
+  "name": "Savings"
+}
+
+> {%
+    if (response.status === 201) client.global.set("ownSecondAccountId", response.body.id);
+%}
+
+### 8. Открыть счёт другого клиента
+POST {{baseUrl}}/accounts
+Content-Type: application/json
+
+{
+  "clientId": {{otherClientId}},
+  "name": "Main"
+}
+
+> {%
+    if (response.status === 201) client.global.set("otherAccountId", response.body.id);
+%}
+
+### 9. Получить все счета клиента
+GET {{baseUrl}}/clients/{{clientId}}/accounts
+
+### 10. Получить конкретный счёт клиента
+GET {{baseUrl}}/clients/{{clientId}}/accounts/{{accountId}}
+
+### 11. Получить счёт по ID
+GET {{baseUrl}}/accounts/{{accountId}}
+
+### 12. Переименовать счёт
+PATCH {{baseUrl}}/accounts/{{accountId}}
+Content-Type: application/json
+
+{
+  "name": "Salary"
+}
+
+### 13. Пополнить счёт (1000.00)
+POST {{baseUrl}}/accounts/{{accountId}}/deposit
+Content-Type: application/json
+
+{
+  "amount": 1000.00
+}
+
+### 14. Снять средства (900.00)
+POST {{baseUrl}}/accounts/{{accountId}}/withdraw
+Content-Type: application/json
+
+{
+  "amount": 100.00
+}
+
+### 15. Перевести на свой второй счёт (700.00 / 200.00)
+POST {{baseUrl}}/accounts/{{accountId}}/transfer
+Content-Type: application/json
+
+{
+  "toAccountId": {{ownSecondAccountId}},
+  "amount": 200.00
+}
+
+### 16. Перевести другому клиенту (400.00 / 300.00)
+POST {{baseUrl}}/accounts/{{accountId}}/transfer
+Content-Type: application/json
+
+{
+  "toAccountId": {{otherAccountId}},
+  "amount": 300.00
+}
+
+> {%
+    if (response.status === 200) client.global.set("transactionId", response.body.transaction.id);
+%}
+
+### 17. История всех операций клиента
+GET {{baseUrl}}/clients/{{clientId}}/transactions?page=0&size=20
+
+### 18. История конкретного счёта
+GET {{baseUrl}}/accounts/{{accountId}}/transactions?page=0&size=20
+
+### 19. Подробности операции
+GET {{baseUrl}}/transactions/{{transactionId}}
+
+### 20. Недостаточно средств (400)
+POST {{baseUrl}}/accounts/{{accountId}}/withdraw
+Content-Type: application/json
+
+{
+  "amount": 999999.00
+}
+
+### 21. Некорректная сумма (400)
+POST {{baseUrl}}/accounts/{{accountId}}/deposit
+Content-Type: application/json
+
+{
+  "amount": -50
+}
+
+### 22. Чужой счёт в списке клиента (404)
+# Это проверка связи счёта с указанным клиентом, а не авторизация.
+GET {{baseUrl}}/clients/{{clientId}}/accounts/{{otherAccountId}}
+
+### 23. Попытка закрыть счёт с деньгами (409)
+DELETE {{baseUrl}}/accounts/{{accountId}}
+
+### 24. Создать пустой счёт
+POST {{baseUrl}}/accounts
+Content-Type: application/json
+
+{
+  "clientId": {{clientId}},
+  "name": "Empty"
+}
+
+> {%
+    if (response.status === 201) client.global.set("emptyAccountId", response.body.id);
+%}
+
+### 25. Закрыть пустой счёт (204)
+DELETE {{baseUrl}}/accounts/{{emptyAccountId}}
+
+### 26. Проверить статус CLOSED
+GET {{baseUrl}}/accounts/{{emptyAccountId}}
+
+### 27. Нельзя пополнить закрытый счёт (409)
+POST {{baseUrl}}/accounts/{{emptyAccountId}}/deposit
+Content-Type: application/json
+
+{
+  "amount": 50.00
+}
+
+### 28. Нельзя удалить клиента со счетами (409)
+DELETE {{baseUrl}}/clients/{{clientId}}
+
+### 29. Создать клиента без счетов
+POST {{baseUrl}}/clients
+Content-Type: application/json
+
+{
+  "name": "Disposable",
+  "email": "disposable@example.test",
+  "age": 25,
+  "password": "local-demo-password"
+}
+
+> {%
+    if (response.status === 201) client.global.set("disposableClientId", response.body.id);
+%}
+
+### 30. Удалить клиента без счетов (204)
+DELETE {{baseUrl}}/clients/{{disposableClientId}}
+
+### 31. Клиент удалён (404)
+GET {{baseUrl}}/clients/{{disposableClientId}}
