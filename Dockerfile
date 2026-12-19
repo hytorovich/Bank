@@ -11,6 +11,8 @@ RUN chmod +x gradlew && ./gradlew --no-daemon bootJar
 
 # Stage 2: copy the JAR into an image with Java runtime only.
 FROM eclipse-temurin:21-jre-jammy
+
+LABEL org.opencontainers.image.source="https://github.com/hytorovich/Bank"
 WORKDIR /app
 
 COPY --from=build --chown=10001:10001 /workspace/build/libs/bank.jar /app/bank.jar
