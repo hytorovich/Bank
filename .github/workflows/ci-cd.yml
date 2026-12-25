@@ -48,6 +48,13 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon clean test bootJar
+          
+      - name: Save test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: build/reports/tests/test
 
       - name: Save JAR artifact
         uses: actions/upload-artifact@v4
@@ -83,3 +90,4 @@ jobs:
           docker build -t "$IMAGE:$TAG" -t "$IMAGE:latest" .
           docker push "$IMAGE:$TAG"
           docker push "$IMAGE:latest"
+          
